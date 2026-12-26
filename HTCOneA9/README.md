@@ -4,7 +4,7 @@ Goal: keep the stock HTC firmware, get root with Magisk, and run three things wi
 
 - ACC, which limits battery charging
 - tmux and an SSH server, which start at boot
-- IP camera software
+- IP camera software with live video at 720p or higher
 
 ## Status
 
@@ -16,8 +16,8 @@ Goal: keep the stock HTC firmware, get root with Magisk, and run three things wi
 | 4. Flash TWRP and save the stock boot image | Done, with TWRP 3.3.1 |
 | 5. Install Magisk | Done. Root works |
 | 6. Install ACC | Works and starts at boot. A full cycle from 50% to 40% and back is not seen yet |
-| 7. Termux, tmux, SSH | Done. SSH opened 110 seconds after an untouched restart |
-| 8. IP camera | Not done |
+| 7. Termux, tmux, SSH | Done. SSH opened 106 seconds after an untouched restart |
+| 8. IP camera | Works at 1280x720 through RTSP and starts at boot. A test longer than two minutes is still open |
 
 > [!WARNING]
 > HTCdev closes on December 31, 2026. It is the official source of the unlock key.
@@ -35,8 +35,12 @@ Goal: keep the stock HTC firmware, get root with Magisk, and run three things wi
 - [ ] Make sure that ACC starts charging at 40% and stops at 50% (step 6)
 - [x] Start ACC at boot. Magisk does this through the ACC module
 - [x] Start the Termux SSH server and tmux at boot (step 7)
-- [ ] Install the IP camera and enable Start on Boot (step 8)
-- [ ] Do the restart test below
+- [x] Install the IP camera and enable Start on Boot (step 8)
+- [x] Set the video to at least 720p. The default gives 640x640 (step 8)
+- [ ] Do a long RTSP test at 720p, and record the heat and the pauses (step 8)
+- [x] Do the restart test below. The camera, SSH, tmux, and ACC all came back in less than two minutes
+- [ ] Find the cause of the Wi-Fi pauses on the computer (step 8)
+- [ ] In a separate project, set up a page that shows several phones and IP cameras. go2rtc is a candidate, because browsers cannot play RTSP
 
 Restart test: restart the phone and do not touch it. After two minutes, run these commands from the computer:
 
@@ -277,10 +281,45 @@ Do not set a PIN that Android asks for before it starts, because nothing runs un
 
 ### 8. Install the IP camera
 
-1. Install [Android IP Camera](https://f-droid.org/en/packages/com.github.digitallyrefined.androidipcamera/) from F-Droid.
-2. Set a username and a password.
-3. Enable Start on Boot in the app settings, and turn off battery optimization for the app.
-4. Restart the phone and open `https://<phone-ip>:4444`.
+The app is [Android IP Camera](https://f-droid.org/en/packages/com.github.digitallyrefined.androidipcamera/) 0.24.0 from F-Droid.
+
+```sh
+adb install -r apps/com.github.digitallyrefined.androidipcamera_240.apk
+adb shell pm grant com.github.digitallyrefined.androidipcamera android.permission.CAMERA
+adb shell pm grant com.github.digitallyrefined.androidipcamera android.permission.WRITE_EXTERNAL_STORAGE
+adb shell pm grant com.github.digitallyrefined.androidipcamera android.permission.READ_EXTERNAL_STORAGE
+adb shell dumpsys deviceidle whitelist +com.github.digitallyrefined.androidipcamera
+```
+
+The app does not start without the storage permission. It works without the microphone permission.
+
+1. Open the app and set a username and a password. Without them, the server answers `403`.
+2. Enable Start on Boot and the RTSP server, and set the resolution to 1280x720.
+3. Restart the phone and open `https://<phone-ip>:4444`. The browser shows a warning, because the phone made its own certificate.
+
+| Path | Content |
+|---|---|
+| `rtsps://<phone-ip>:8554/live` | H.264 stream over RTSP, a standard camera protocol. Use this one |
+| `/video/h264` | H.264 stream over HTTPS |
+| `/video/mjpeg` | MJPEG stream for a browser page |
+| `/video/snapshot` | One JPEG image |
+| `/info.json`, `/control/status` | Settings, temperature, and viewers |
+
+Use RTSP for continuous video. The `/video/h264` path disconnects the viewer when the network pauses for about one second.
+The app log then shows `H.264 client disconnected because its network writer stalled`. RTSP holds more frames and skips ahead after a longer pause.
+
+| Test on 2026-12-26, 1280x720 | Result |
+|---|---|
+| `/video/h264` over Wi-Fi, 8 minutes | 7 disconnects, battery at 32 °C |
+| `/video/h264` over USB, 2 minutes | No disconnects |
+| RTSP over Wi-Fi, 110 seconds | No disconnects, longest pause 1.2 seconds, 24 frames per second, 5.6 Mbit/s |
+
+The pauses probably come from the Wi-Fi of the computer that received the video. During the RTSP test, its slowest ping to the router took 998 ms.
+The slowest ping from the phone took 13 ms.
+
+The certificate is self-signed, so `ffmpeg` needs the option `-tls_verify 0`.
+
+Do not use the OpenTunnel remote access of the app. A change of the settings can stop a running stream.
 
 ## Security
 
