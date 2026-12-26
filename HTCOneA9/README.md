@@ -59,6 +59,7 @@ curl -k -I https://<phone-ip>:4444  # shows that the camera server answers
 | Firmware | Android 7.0, `2.17.401.2`, February 2017 patch |
 | Chip | Snapdragon 617, `arm64`, 2 GB RAM |
 | Data partition | Encrypted (block encryption) |
+| Network name | `iot-htca9`, with a permanent IP address. Use it for `<phone-ip>` in this guide |
 
 ### How to read the lock state
 
