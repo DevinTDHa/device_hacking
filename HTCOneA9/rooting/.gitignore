@@ -1,0 +1,10 @@
+# Device-specific unlock files. Back these up outside git.
+*.bin
+token*.txt
+device-info*.txt
+# Large downloads, partial downloads, and stock partition backups
+*.zip
+*.part
+stock/
+*.img
+*.apk
