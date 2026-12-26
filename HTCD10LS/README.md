@@ -20,7 +20,7 @@ Scripts should be in folder `/data/dha`.
 | Script | Function |
 |---|---|
 | `acc.sh` | Starts ACC, which limits battery charging |
-| `keep_alive.sh` | Keeps the phone awake, and starts SimpleSSHD again when port 8022 closes |
+| `keep_alive.sh` | Keeps the phone awake. Starts SimpleSSHD (port 8022) and IP Webcam Pro (port 8080) when their port is closed |
 
 The phone answers at `iot-htc10`. Without `keep_alive.sh`, it slept for 48 of 53 minutes on 2026-12-26. During that time, SSH does not answer and ACC does not watch the battery.
 
@@ -44,9 +44,26 @@ sync
 
 The `sync` command is necessary, because a crash can delete a configuration that is not on the disk yet.
 
-When charging is off and the cable is connected, the phone uses the power of the charger. The battery then keeps its level and does not fall to 50% by itself.
-To get to 50%, disconnect the charger until the battery reaches that level.
+When charging is off and the camera does not run, the phone uses the power of the charger, and the battery keeps its level.
+With the camera on and the cable in a computer, the battery drained at 0 to 280 mA, because the phone takes only about 300 mA from that port. Use a wall charger for permanent use.
 The original configuration is in `/data/adb/vr25/acc-data/config.before-fix.txt`.
+
+## IP camera
+
+The phone uses IP Webcam Pro 1.14.14, because Android IP Camera needs Android 7 and this phone has Android 6.0.1.
+
+| Address | Content |
+|---|---|
+| `rtsp://iot-htc10:8080/h264_pcm.sdp` | H.264 video at 1280x720 with sound |
+| `http://iot-htc10:8080/shot.jpg` | One JPEG image |
+| `http://iot-htc10:8080/` | Web page with the camera controls |
+
+The camera has no login. Everyone on the home network can watch and listen, so do not forward its port to the internet.
+
+- If Android says that the app is not installed, it is disabled. Run `pm enable com.pas.webcam.pro` as root.
+- HTC blocks the start at boot of this app. The log shows `Appop Denial` for `BOOT_COMPLETED`, so `keep_alive.sh` starts the camera.
+- To pause the camera, create the file `/data/dha/camera_off` and stop the server in the app. Without this file, the camera starts again in about 30 seconds.
+- Pause the camera before you use `scripts/timelapse.py`, because both need the same camera.
 
 ## Tests on 2026-12-26
 
@@ -54,6 +71,6 @@ The original configuration is in `/data/adb/vr25/acc-data/config.before-fix.txt`
 |---|---|
 | ACC stops the charge above the limit | Passed at 79% |
 | ACC starts the charge again | Passed with a temporary limit of 85% to 90% |
-| Restart without touching the phone | SSH opened after 76 seconds, and ACC ran |
+| Restart without touching the phone | SSH opened after 77 seconds, the camera after 113 seconds, and ACC ran |
 | SSH stopped on purpose | Open again after 37 seconds |
-| IP Webcam Pro after a restart | Did not start |
+| RTSP over Wi-Fi, two tests of 38 and 23 seconds | No disconnects, 11 to 13 frames per second, 0.5 to 0.6 Mbit/s, battery at 31 °C |
